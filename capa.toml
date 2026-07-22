@@ -14,8 +14,144 @@
 
 [package]
 name = "capa_csv"
-version = "0.1.1"
-capa = ">=1.1.0"
+
+# THREE CONSUMERS, AND TWO OF THEM WILL NOT FOLLOW THIS VERSION.
+# Checked rather than assumed, because the floor below moves and a
+# floor that moves under a consumer is the interesting case:
+#
+#   capa_claimdesk      dependency, tag v0.1.1, lockfile commit
+#                       509deb755304a51ce015e78a3ea9afef5e4ea68f.
+#                       Queued for adoption, so it will re-pin.
+#   capa_dataguard      same tag, same lockfile commit. A Shape-D
+#                       policy demo, not on the adoption list.
+#   capa_licenseaudit   same tag, same lockfile commit. Likewise.
+#
+# All three pin a TAG and lock a COMMIT, so publishing v0.2.0 moves
+# none of them: `capa install` resolves v0.1.1 and refuses a checkout
+# whose commit is not the locked one. The registry index also still
+# names v0.1.1 as `latest`, and no registry package depends on this
+# one.
+#
+# WHAT THAT MEANS FOR THE TWO THAT MAY NEVER RE-PIN, stated plainly
+# rather than left implied. They keep consuming the v0.1.1 tarball,
+# whose manifest declares `capa = ">=1.1.0"` and whose declaration is
+# FALSE for standalone use, as the table below measures. That tag is
+# published and immutable, so this repository cannot fix the claim for
+# them; only a re-pin can. What saves them meanwhile is that they do
+# not use the package the way the false claim describes: measured, the
+# consumer path is unaffected. `capa --check dataguard.capa` against
+# capa_dataguard's own tree, with capa_csv vendored under
+# `vendor/capa_csv/`, reports "ok (79 items, 1622 expressions typed,
+# 827 bindings)" identically on 1.16.0, 1.18.1 and 1.19.0. Vendoring
+# puts the modules where the self-import resolves on every release, so
+# the floor below is a property of the TARBALL AS ITS OWN PROJECT
+# ROOT, which is what the clean room and the README's own commands
+# exercise, and not of being a dependency.
+version = "0.2.0"
+
+# THE FLOOR, established here by running the released binaries against
+# a tarball of THIS tree extracted into a directory with no siblings,
+# not inherited from a sibling repository's argument. The declared
+# `>=1.1.0` was not merely untested but FALSE. Every row below is
+# `capa install`, then `capa --check` on all five modules, then
+# `capa test`, in that extracted directory:
+#
+#   1.1.0           model.capa "ok (8 items, 20 expressions typed, 8
+#   1.16.0          bindings)". The OTHER FOUR exit 1 on "cannot
+#   1.17.0          resolve 'import capa_csv.model'", having tried
+#                   `capa_csv\model.capa` and `vendor\capa_csv\
+#                   model.capa` under the extracted `capa_csv-v0.2.0/`.
+#                   That is parse.capa, write.capa, header.capa and
+#                   example.capa: the WHOLE LIBRARY except the leaf
+#                   type module, not merely the example. PR #85 (capa
+#                   1.18.0) made `[package].name` map to the project
+#                   root; below it a package that imports itself by
+#                   name inside its own extracted tarball resolves to
+#                   nothing.
+#   1.18.0          All five `capa --check` calls pass. `capa test`
+#                   then fails on the first file with "exit code 2"
+#                   and "capa-1.18.0.exe: error: unrecognized
+#                   arguments: -m <...>\tests\test_errors.capa". Under
+#                   PyInstaller the runner spawned `sys.executable -m
+#                   capa`, and a frozen binary is not a Python
+#                   interpreter.
+#   1.18.1          All five checks pass and `capa test` reports
+#   1.19.0          "4 test(s): 4 passed, 0 failed".
+#
+# So >=1.18.1, the oldest compiler that completes the flow the README
+# documents. Narrowing the toolchain is a real change, hence 0.1.1 ->
+# 0.2.0.
+#
+# WHAT CARRIES IT, PRECISELY. model.capa does NOT. It is the one module
+# here that imports nothing, and `capa --check model.capa` reports
+# "ok (8 items, 20 expressions typed, 8 bindings)" identically on 1.1.0
+# and on 1.19.0. Reading any other module would have found the floor;
+# reading model.capa alone would have concluded 1.1.0 was fine.
+capa = ">=1.18.1"
+
+# THE CEILING. `max` bounds every capability reachable from a checked
+# entry point, and it is what a consumer inherits as a machine-checked
+# bound rather than as a paragraph of README.
+#
+# Fs and Stdio, and both are the EXAMPLE'S. The parser, the header view
+# and the writer are pure; example.capa reads data/employees.csv
+# through an Fs it attenuates with `restrict_to("data/")` and prints
+# through Stdio. Measured on the released 1.18.1 against a tarball of
+# this tree, by reading output rather than exit codes:
+#
+#   * BOTH ENTRIES ARE LOAD-BEARING, proved by removing each in turn.
+#     `max = ["Stdio"]` leaves model, parse, write and header at "OK -
+#     every declared capability ceiling holds" and refuses example.capa
+#     with "declares max=['Stdio'] but its own code introduces 'Fs'".
+#     `max = ["Fs"]` refuses the same file with "introduces 'Stdio'".
+#     `max = []` refuses it with "2 ceiling violation(s)", naming both.
+#     example.capa is a module the README tells readers to run with
+#     `capa --run`, so an empty ceiling would either drop it from the
+#     release checks or ship a package whose documented command fails.
+#
+#   * A `pub fun default_delimiter(env: Env) -> String` reading
+#     `CSV_DELIMITER` and falling back to "," is ACCEPTED by
+#     `capa --check` in every one of the five modules: model.capa goes
+#     from "8 items, 20 expressions typed, 8 bindings" to "9 items, 26,
+#     10", parse.capa 13 -> 14 items, write.capa 15 -> 16, header.capa
+#     18 -> 19 and example.capa 20 -> 21. It would ship.
+#     `capa --check-capabilities` is the only step that refuses it:
+#     "package 'capa_csv' declares max=['Fs', 'Stdio'] but its own code
+#     introduces 'Env'".
+#
+#   * THE IMPORT CLOSURE WAS MEASURED, one module at a time, with that
+#     same plant, rather than read off the `import` lines:
+#
+#       planted in     refused from                      accepted from
+#       model.capa     model, parse, write, header, ex   -
+#       parse.capa     parse, header, example            model, write
+#       write.capa     write                             model, parse, header, example
+#       header.capa    header, example                   model, parse, write
+#       example.capa   example                           model, parse, write, header
+#
+#     That is a TREE, not a chain. model is the root every module
+#     imports; parse and write are independent children of it; header
+#     imports parse; example imports header. NO SINGLE ENTRY COVERS
+#     THIS PACKAGE: example.capa's closure is {example, header, parse,
+#     model} and omits write.capa entirely, and write.capa's is
+#     {write, model}. The smallest covering set is the PAIR
+#     write.capa + example.capa. A flow that checked only the
+#     documented example would leave the entire writer half of the
+#     public API under no ceiling, with a log that looked complete.
+#     The release names all five: see tests/test_release_wiring.sh.
+#
+#   * Declaring NO ceiling at all, which is what v0.1.1 ships, was
+#     measured last and is the reason this table exists: on all five
+#     modules `capa --check-capabilities` prints "no package declares a
+#     [capabilities] ceiling; nothing to verify" and exits 0. A release
+#     step that always passes having inspected nothing is worse than an
+#     absent one, because the log reads like evidence.
+#
+# The bound is over the whole product, dependencies included, but there
+# are no runtime dependencies for it to reach, so it bounds exactly
+# these five files.
+[capabilities]
+max = ["Fs", "Stdio"]
 
 [dev-dependencies.capa_test]
 git = "https://github.com/nelsonduarte/capa_test"

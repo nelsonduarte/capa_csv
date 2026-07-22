@@ -261,6 +261,16 @@ print), and the example attenuates its `Fs` with
 `capa_csv` declares only the authority its own code needs to
 obtain the CSV text.
 
+Since v0.2.0 that claim is also a **machine-checked bound** rather
+than a report. `capa.toml` declares `[capabilities] max = ["Fs",
+"Stdio"]`, and every release runs `capa --check-capabilities` over
+all five top-level modules in a clean room. Both names are the
+example's; removing either makes the check fail by name. The bound
+is enforced per entry point, and the release names all five because
+the import closure here is a tree: `write.capa` lies inside no
+other module's closure, so a flow built around the example alone
+would leave the writer unchecked.
+
 ## Honest limitations (v0.1)
 
 - **In-memory only.** The whole document is parsed into a
