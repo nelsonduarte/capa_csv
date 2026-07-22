@@ -1,11 +1,16 @@
-# Keep source and fixtures LF-terminated on every platform. The
-# CSV parser is sensitive to CR and LF (they are RFC 4180 record
+# Keep every committed file LF-terminated on every platform. Two
+# separate reasons converge on the same line.
+#
+# The CSV parser is sensitive to CR and LF (they are RFC 4180 record
 # terminators and valid quoted-field content), so the committed
 # fixtures must not be rewritten to CRLF by a Windows checkout.
-*.capa   text eol=lf
-*.csv    text eol=lf
-*.md     text eol=lf
-*.toml   text eol=lf
-*.yml    text eol=lf
-*.asc    text eol=lf
-LICENSE  text eol=lf
+#
+# The shared release-guard apparatus digests whole files and matches
+# marker lines by whole-line equality, so a checkout that flips line
+# endings per platform produces digests that depend on who committed
+# last. This rule used to be an extension LIST, which covered .capa,
+# .csv, .md, .toml, .yml, .asc and LICENSE and covered NEITHER the
+# `tests/*.sh` files that apparatus installs NOR the .sha256 records
+# whose bytes it compares. A list has to be extended for every new
+# kind of file; the wildcard does not.
+* text eol=lf
