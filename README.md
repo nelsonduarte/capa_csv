@@ -5,7 +5,7 @@ capabilities: the parser is a `(String) -> Result<Table, CsvError>`
 function. The caller reads the file (or fetches the bytes) with
 whatever authority it already holds and hands this library a
 plain string. The library's functions declare no capability, and the compiler
-refuses any capability call in them. `capa --manifest` records it (see [Audit claim](#audit-claim)).
+refuses a call in them on a built-in capability that is not in scope. `capa --manifest` records it (see [Audit claim](#audit-claim)).
 
 Real Capa programs that read tabular data (audit-trail
 reporters, account ledgers, risk feeds) today split on `","` by
