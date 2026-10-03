@@ -4,9 +4,8 @@ Pure-Capa CSV parsing and writing to the RFC 4180 grammar. Zero
 capabilities: the parser is a `(String) -> Result<Table, CsvError>`
 function. The caller reads the file (or fetches the bytes) with
 whatever authority it already holds and hands this library a
-plain string; nothing here can touch the filesystem, the
-network, the clock, or anything else. `capa --manifest` proves
-it (see [Audit claim](#audit-claim)).
+plain string. The library's functions declare no capability, and the compiler
+refuses any capability call in them. `capa --manifest` records it (see [Audit claim](#audit-claim)).
 
 Real Capa programs that read tabular data (audit-trail
 reporters, account ledgers, risk feeds) today split on `","` by
@@ -241,8 +240,8 @@ consumer of `capa_csv` never fetches the test library.
 ## Audit claim
 
 A parser is exactly the kind of dependency a supply-chain
-attacker wants to own, so this one proves the empty claim about
-itself. `capa --manifest` over every library module reports, for
+attacker wants to own, so this one shows its empty capability
+surface. `capa --manifest` over every library module reports, for
 every one of the 24 functions defined across the four modules
 (`model` 4, `parse` 6, `header` 7, `write` 7):
 
